@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Faded Follows — Farcaster Follow Cleanup</title>
+  <meta name="description" content="Find and unfollow inactive Farcaster accounts. Keep your social graph fresh with Faded Follows." />
+
+  <!-- Farcaster Mini App embed meta tags -->
+  <meta property="fc:frame" content="vNext" />
+  <meta property="fc:frame:image" content="/og-image.png" />
+  <meta property="og:title" content="Faded Follows" />
+  <meta property="og:description" content="Find and unfollow inactive Farcaster accounts." />
+  <meta property="og:image" content="/og-image.png" />
+
+  <!-- Fonts & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css" />
+
+  <!-- Farcaster Mini App SDK -->
+  <script type="module">
+    import { sdk } from 'https://esm.sh/@farcaster/miniapp-sdk@latest';
+    window.__fcSdk = sdk;
+    window.__fcContext = null;
+    (async () => {
+      try {
+        const ctx = await sdk.context;
+        window.__fcContext = ctx;
+        if (ctx?.user?.fid) {
+          window.dispatchEvent(new CustomEvent('fc:context', { detail: ctx }));
+        }
+        await sdk.actions.ready();
+      } catch (e) {
+        // Running outside Farcaster client — standalone web mode
+        await sdk.actions.ready().catch(() => {});
+      }
+    })();
+  </script>
+
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════ HEADER ═══ -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="logo-group">
+        <div class="logo-icon">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="14" cy="14" r="14" fill="url(#logoGrad)"/>
+            <path d="M8 10.5C8 9.12 9.12 8 10.5 8h7C18.88 8 20 9.12 20 10.5v3.2c0 3.5-2.7 6.3-6 6.3s-6-2.8-6-6.3v-3.2z" fill="white" opacity="0.15"/>
+            <path d="M11 13c.5-1.5 4.5-1.5 5 0" stroke="white" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+            <circle cx="11.5" cy="11.5" r="1" fill="white" opacity="0.9"/>
+            <circle cx="16.5" cy="11.5" r="1" fill="white" opacity="0.9"/>
+            <path d="M9 20.5L14 17l5 3.5" stroke="white" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+            <defs>
+              <linearGradient id="logoGrad" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#8B5CF6"/>
+                <stop offset="1" stop-color="#6D28D9"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <h1 class="app-title">Faded Follows</h1>
+          <p class="app-tagline">Clean up your Farcaster social graph</p>
+        </div>
+      </div>
+      <div class="header-actions" id="headerActions">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════ MAIN ═══ -->
+  <main class="app-main">
+
+    <!-- ── STEP 1: CONNECT / LOOKUP ── -->
+    <section id="stepConnect" class="step active">
+      <div class="hero-card card">
+        <div class="hero-emoji">👻</div>
+        <h2 class="hero-title">Who's gone quiet?</h2>
+        <p class="hero-sub">Enter a Farcaster username or connect your account to scan for inactive follows and followers.</p>
+
+        <div class="input-group">
+          <div class="input-wrapper">
+            <span class="input-prefix">@</span>
+            <input
+              id="usernameInput"
+              type="text"
+              class="fc-input"
+              placeholder="username or FID"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+            />
+            <button class="input-clear" id="inputClear" aria-label="Clear input" style="display:none">
+              <i class="fa fa-times"></i>
+            </button>
+          </div>
+          <button class="btn btn-primary" id="btnScan">
+            <i class="fa fa-search"></i> Scan
+          </button>
+        </div>
+
+        <div class="divider-or"><span>or</span></div>
+
+        <button class="btn btn-ghost btn-fc" id="btnConnectFC">
+          <svg width="18" height="18" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
+            <circle cx="14" cy="14" r="14" fill="url(#lgBtn)"/>
+            <path d="M8 10.5C8 9.12 9.12 8 10.5 8h7C18.88 8 20 9.12 20 10.5v3.2c0 3.5-2.7 6.3-6 6.3s-6-2.8-6-6.3v-3.2z" fill="white" opacity="0.2"/>
+            <circle cx="11.5" cy="11.5" r="1.1" fill="white"/>
+            <circle cx="16.5" cy="11.5" r="1.1" fill="white"/>
+            <defs>
+              <linearGradient id="lgBtn" x1="0" y1="0" x2="28" y2="28">
+                <stop stop-color="#8B5CF6"/><stop offset="1" stop-color="#6D28D9"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          Connect Farcaster Account
+        </button>
+
+        <p class="tip-text"><i class="fa fa-circle-info"></i> No wallet or sign-in required to scan. Use your API key from <a href="https://neynar.com" target="_blank" rel="noopener">Neynar</a> to unlock unfollow actions.</p>
+      </div>
+
+      <!-- API Key Card -->
+      <div class="card api-key-card" id="apiKeyCard">
+        <div class="card-header-row">
+          <h3 class="card-title"><i class="fa fa-key"></i> Neynar API Key <span class="badge badge-optional">optional</span></h3>
+          <button class="icon-btn" id="toggleApiKey" aria-label="Toggle API key visibility">
+            <i class="fa fa-chevron-down"></i>
+          </button>
+        </div>
+        <div id="apiKeyBody" class="collapsible">
+          <p class="card-desc">Add your Neynar API key to enable unfollow actions. Get a free key at <a href="https://neynar.com" target="_blank" rel="noopener">neynar.com</a>.</p>
+          <form class="input-group" style="margin-top:0.75rem" onsubmit="return false">
+            <input id="apiKeyInput" type="password" class="fc-input" placeholder="NEYNAR_API_KEY..." autocomplete="new-password" />
+            <button class="btn btn-outline" id="btnSaveKey" type="button">Save</button>
+          </form>
+          <p class="key-status" id="keyStatus"></p>
+          <div class="signer-section" id="signerSection" style="display:none">
+            <label class="form-label">Signer UUID (required for write actions)</label>
+            <form onsubmit="return false">
+            <input id="signerInput" type="password" class="fc-input" placeholder="signer_uuid..." autocomplete="new-password" />
+            </form>
+            <p class="card-desc" style="margin-top:0.4rem">Generate a signer at <a href="https://dev.neynar.com" target="_blank" rel="noopener">dev.neynar.com</a></p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ── STEP 2: LOADING ── -->
+    <section id="stepLoading" class="step">
+      <div class="card loading-card">
+        <div class="pulse-ring">
+          <div class="pulse-dot"></div>
+        </div>
+        <h3 class="loading-title" id="loadingTitle">Fetching profile…</h3>
+        <p class="loading-sub" id="loadingSub">Connecting to Farcaster…</p>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <p class="progress-label" id="progressLabel">0%</p>
+      </div>
+    </section>
+
+    <!-- ── STEP 3: RESULTS ── -->
+    <section id="stepResults" class="step">
+      <!-- Profile Banner -->
+      <div class="profile-banner card" id="profileBanner">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Stats Row -->
+      <div class="stats-row" id="statsRow">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar card" id="filterBar">
+        <div class="filter-tabs" id="filterTabs">
+          <button class="filter-tab active" data-filter="following">Following</button>
+          <button class="filter-tab" data-filter="followers">Followers</button>
+        </div>
+        <div class="filter-controls">
+          <select class="fc-select" id="inactivityFilter">
+            <option value="all">All inactivity</option>
+            <option value="30">30+ days</option>
+            <option value="60">60+ days</option>
+            <option value="90" selected>90+ days (default)</option>
+            <option value="180">180+ days</option>
+            <option value="365">365+ days</option>
+          </select>
+          <button class="btn btn-sm btn-outline" id="btnSelectAll">
+            <i class="fa fa-check-double"></i> Select All
+          </button>
+          <button class="btn btn-sm btn-danger" id="btnUnfollowSelected" disabled>
+            <i class="fa fa-user-minus"></i> Unfollow <span id="selectedCount">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- User List -->
+      <div id="userList" class="user-list">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Load More -->
+      <div id="loadMoreWrap" class="load-more-wrap" style="display:none">
+        <button class="btn btn-outline" id="btnLoadMore">Load more</button>
+      </div>
+
+      <!-- Back Button -->
+      <div class="back-row">
+        <button class="btn btn-ghost" id="btnBack">
+          <i class="fa fa-arrow-left"></i> Scan another user
+        </button>
+      </div>
+    </section>
+
+    <!-- ── STEP 4: UNFOLLOW CONFIRM MODAL ── -->
+    <div class="modal-overlay" id="modalOverlay" aria-hidden="true">
+      <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-header">
+          <h3 class="modal-title" id="modalTitle">Confirm Unfollow</h3>
+          <button class="icon-btn" id="modalClose" aria-label="Close"><i class="fa fa-times"></i></button>
+        </div>
+        <div class="modal-body" id="modalBody">
+          <!-- Populated by JS -->
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" id="modalCancel">Cancel</button>
+          <button class="btn btn-danger" id="modalConfirm">
+            <i class="fa fa-user-minus"></i> Unfollow <span id="modalCount"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TOAST ── -->
+    <div class="toast-container" id="toastContainer"></div>
+
+  </main>
+
+  <!-- ── FOOTER ── -->
+  <footer class="app-footer">
+    <p>
+      Built with <a href="https://neynar.com" target="_blank" rel="noopener">Neynar</a> &
+      <a href="https://miniapps.farcaster.xyz" target="_blank" rel="noopener">Farcaster Mini Apps SDK</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com" target="_blank" rel="noopener"><i class="fa-brands fa-github"></i> Source</a>
+    </p>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
